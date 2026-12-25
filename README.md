@@ -56,3 +56,57 @@ LOB_RUNS=1000 ./build/release/random_tests
 
 A failure prints its seed. The same seed gives the same orders on Mac and Linux,
 so `LOB_SEED=17 ./build/debug/random_tests` replays seed 17 exactly.
+
+## Speed
+
+These numbers are the baseline, from before any optimization. To measure your
+own machine:
+
+```bash
+cmake --preset release && cmake --build --preset release &&
+  ./build/release/benchmark
+```
+
+Measured on a MacBook Air (Apple M1) with macOS 27.2.1 and Apple Clang 21.0.0,
+using `-O3 -DNDEBUG`. The benchmark ran three times, and each number is the
+middle one of the three.
+
+| Workload | Million commands per second | p50 | p99 | p99.9 |
+|---|---|---|---|---|
+| `mostly-adds` | 8.83 | 83 ns | 458 ns | 666 ns |
+| `mostly-cancels` | 6.46 | 125 ns | 541 ns | 792 ns |
+| `heavy-matching` | 9.58 | 83 ns | 292 ns | 417 ns |
+| `few-levels` | 13.39 | 83 ns | 125 ns | 167 ns |
+| `many-levels` | 6.53 | 166 ns | 250 ns | 292 ns |
+
+p99 is the time that 99% of commands don't exceed.
+
+| Workload | Commands | Prices on each side | Waiting orders |
+|---|---|---|---|
+| `mostly-adds` | 70% new, 30% cancel | 100 | 10,000, growing to 210,000 |
+| `mostly-cancels` | 30% new, 70% cancel | 100 | 210,000, shrinking to 10,000 |
+| `heavy-matching` | 60% new, 40% trade at once | 100 | about 10,000 |
+| `few-levels` | 50% new, 50% cancel | 10 | about 10,000 |
+| `many-levels` | 50% new, 50% cancel | 10,000 | about 10,000 |
+
+**How it is measured**
+
+- Each run times 500,000 commands and is repeated 10 times. The commands are
+  made in advance from a fixed seed, and filling the book isn't timed.
+- The time covers reading a command, the engine's work and a callback that
+  counts events.
+- Speed comes from timing all the commands together. The other columns come from
+  separate runs that time each command alone.
+- After every run, the accepted, cancelled and traded amounts must match what
+  the commands should produce.
+
+**What to keep in mind**
+
+- This Mac's clock moves in steps of about 42 ns, and each time includes about
+  one clock reading (21 to 37 ns). So p50 is only a rough figure.
+- The three rounds agreed within about 3%, except `mostly-cancels`, which varied
+  by 12%.
+- In `mostly-adds`, the slowest single command took about 4 ms. That happens
+  when the order lookup table grows and has to move every entry.
+- The orders are made up, so a real market would give different numbers. Market
+  orders and order changes aren't measured.
