@@ -5,6 +5,14 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+add_library(project_warnings INTERFACE)
+target_compile_options(project_warnings INTERFACE
+  -Wall -Wextra -Wpedantic -Wconversion)
+
+add_library(lob src/order_book.cpp)
+target_include_directories(lob PUBLIC include)
+target_link_libraries(lob PRIVATE project_warnings)
+
 include(FetchContent)
 FetchContent_Declare(googletest
   GIT_REPOSITORY https://github.com/google/googletest.git
@@ -15,8 +23,8 @@ FetchContent_MakeAvailable(googletest)
 enable_testing()
 include(GoogleTest)
 
-add_executable(unit_tests tests/smoke_test.cpp)
-target_compile_options(unit_tests PRIVATE
-  -Wall -Wextra -Wpedantic -Wconversion)
-target_link_libraries(unit_tests PRIVATE GTest::gtest_main)
+add_executable(unit_tests
+  tests/smoke_test.cpp
+  tests/order_book_test.cpp)
+target_link_libraries(unit_tests PRIVATE lob project_warnings GTest::gtest_main)
 gtest_discover_tests(unit_tests)
