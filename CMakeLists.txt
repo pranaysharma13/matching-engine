@@ -33,3 +33,11 @@ gtest_discover_tests(unit_tests)
 add_executable(random_tests tests/random_test.cpp)
 target_link_libraries(random_tests PRIVATE lob project_warnings GTest::gtest_main)
 gtest_discover_tests(random_tests)
+
+# Measures speed. The test only checks that it runs and does the right work.
+string(TOUPPER "${CMAKE_BUILD_TYPE}" build_type)
+add_executable(benchmark bench/benchmark.cpp)
+target_link_libraries(benchmark PRIVATE lob project_warnings)
+target_compile_definitions(benchmark PRIVATE
+        BENCH_FLAGS="${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${build_type}}")
+add_test(NAME benchmark_runs COMMAND benchmark check)
